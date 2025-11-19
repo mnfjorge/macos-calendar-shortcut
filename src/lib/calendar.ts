@@ -36,7 +36,12 @@ export const getUpcomingEvents = async (): Promise<{
 
     allEvents.forEach((event) => {
       const eventDate = new Date(event.start);
-      if (eventDate.toDateString() === startOfToday.toDateString()) {
+      const eventEnd = new Date(event.end);
+      // Only include events that start today and haven't ended yet
+      if (
+        eventDate.toDateString() === startOfToday.toDateString() &&
+        eventEnd > now
+      ) {
         today.push(event);
       }
     });

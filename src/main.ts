@@ -81,7 +81,7 @@ const registerIpcHandlers = () => {
     const result = await connectGoogleCalendar(mainWindow);
     // Refresh tray menu after connection
     if (result.success) {
-      setTimeout(() => updateTrayMenu(), 1000);
+      setTimeout(() => updateTrayMenu(true), 1000); // Force refresh after connecting
     }
     return result;
   });
@@ -108,7 +108,7 @@ const registerIpcHandlers = () => {
       try {
         await saveSelectedCalendars(calendarIds);
         // Refresh tray menu after saving calendars
-        setTimeout(() => updateTrayMenu(), 500);
+        setTimeout(() => updateTrayMenu(true), 500); // Force refresh after saving calendars
         return { success: true };
       } catch (error) {
         return {
@@ -136,7 +136,7 @@ const registerIpcHandlers = () => {
     const result = await disconnectGoogleCalendar(mainWindow);
     // Refresh tray menu after disconnection
     if (result.success) {
-      setTimeout(() => updateTrayMenu(), 500);
+      setTimeout(() => updateTrayMenu(true), 500); // Force refresh after disconnecting
     }
     return result;
   });
@@ -198,7 +198,7 @@ const registerIpcHandlers = () => {
       await initGoogleClient(mainWindow);
 
       // Refresh tray menu
-      setTimeout(() => updateTrayMenu(), 500);
+      setTimeout(() => updateTrayMenu(true), 500); // Force refresh after saving token
 
       // Notify renderer of status change
       if (mainWindow && !mainWindow.isDestroyed()) {

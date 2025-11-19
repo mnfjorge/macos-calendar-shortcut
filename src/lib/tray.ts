@@ -2,10 +2,14 @@ import { Tray, nativeImage, Menu, app } from "electron";
 import { getUpcomingEvents } from "./calendar";
 import { formatTime, formatEventForMenu, getTrayTitle } from "../utils";
 import { openEventInCalendar } from "./google";
+import { CalendarEvent } from "../types";
 
 let tray: Tray | null = null;
 let refreshInterval: NodeJS.Timeout | null = null;
 let showWindowCallback: (() => void) | null = null;
+let cachedEvents: CalendarEvent[] = [];
+let lastFetchTime = 0;
+const GOOGLE_CALENDAR_FETCH_INTERVAL = 30 * 60 * 1000; // 30 minutes
 
 const createTray = () => {
   try {
@@ -119,7 +123,7 @@ export function initTray(showWindow: () => void) {
 }
 
 // Update tray menu with events
-export const updateTrayMenu = async () => {
+export const updateTrayMenu = async (forceRefresh = false) => {
   if (!tray) {
     console.log("[Tray] updateTrayMenu called but tray is null");
     return;
@@ -127,14 +131,39 @@ export const updateTrayMenu = async () => {
 
   try {
     console.log("[Tray] Updating menu...");
-    const { today } = await getUpcomingEvents();
-    console.log("[Tray] Events fetched:", {
-      today: today.length,
+    const now = Date.now();
+    const timeSinceLastFetch = now - lastFetchTime;
+
+    // Only fetch from Google Calendar if 30 minutes have passed or force refresh
+    if (
+      forceRefresh ||
+      timeSinceLastFetch >= GOOGLE_CALENDAR_FETCH_INTERVAL ||
+      lastFetchTime === 0
+    ) {
+      console.log("[Tray] Fetching events from Google Calendar...");
+      const { today } = await getUpcomingEvents();
+      cachedEvents = today;
+      lastFetchTime = now;
+      console.log("[Tray] Events fetched:", {
+        today: today.length,
+      });
+    } else {
+      console.log(
+        "[Tray] Using cached events (last fetch was",
+        Math.round(timeSinceLastFetch / 1000 / 60),
+        "minutes ago)",
+      );
+    }
+
+    // Filter out events that have ended (since we refresh every minute)
+    const nowDate = new Date();
+    const eventsToShow = cachedEvents.filter((event) => {
+      const eventEnd = new Date(event.end);
+      return eventEnd > nowDate;
     });
-    const eventsToShow = today;
 
     // Get next upcoming event
-    const nextEvent = today.length > 0 ? today[0] : null;
+    const nextEvent = eventsToShow.length > 0 ? eventsToShow[0] : null;
 
     // Update tray title based on events (macOS only)
     // Always set a title to keep tray visible
@@ -185,7 +214,7 @@ export const updateTrayMenu = async () => {
     menuItems.push({
       label: "Refresh",
       click: () => {
-        updateTrayMenu();
+        updateTrayMenu(true); // Force refresh from Google Calendar
       },
     });
     menuItems.push({
@@ -222,7 +251,7 @@ export const updateTrayMenu = async () => {
         }
 
         errorMenuItems.push(
-          { label: "Refresh", click: () => updateTrayMenu() },
+          { label: "Refresh", click: () => updateTrayMenu(true) }, // Force refresh from Google Calendar
           { label: "Quit", click: () => app.quit() },
         );
 
@@ -261,7 +290,7 @@ function startTrayRefreshInterval() {
         updateTrayMenu();
       }
     },
-    5 * 60 * 1000, // 5 minutes
+    1 * 60 * 1000, // 1 minute
   );
   updateTrayMenu();
 }

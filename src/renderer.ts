@@ -52,6 +52,10 @@ declare global {
         calendarIds: string[];
         error?: string;
       }>;
+      disconnectGoogleCalendar: () => Promise<{
+        success: boolean;
+        error?: string;
+      }>;
     };
   }
 }
@@ -59,6 +63,9 @@ declare global {
 const statusText = document.getElementById("status-text");
 const connectButton = document.getElementById(
   "connect-google-btn",
+) as HTMLButtonElement;
+const disconnectButton = document.getElementById(
+  "disconnect-google-btn",
 ) as HTMLButtonElement;
 const calendarSelection = document.getElementById("calendar-selection");
 const calendarSelectionStatus = document.getElementById(
@@ -72,6 +79,7 @@ const saveCalendarsBtn = document.getElementById(
 if (
   !statusText ||
   !connectButton ||
+  !disconnectButton ||
   !calendarSelection ||
   !calendarSelectionStatus ||
   !calendarCheckboxes ||
@@ -83,11 +91,12 @@ if (
 // Update UI based on connection status
 const updateUI = (connected: boolean, message: string) => {
   statusText.textContent = message;
-  connectButton.textContent = connected
-    ? "Connected to Google Calendar"
-    : "Connect to Google Calendar";
+  connectButton.textContent = "Connect to Google Calendar";
   connectButton.classList.toggle("connected", connected);
   connectButton.disabled = connected;
+  connectButton.style.display = connected ? "none" : "block";
+  
+  disconnectButton.style.display = connected ? "block" : "none";
 
   // Show/hide calendar selection based on connection status
   if (connected) {
@@ -205,13 +214,15 @@ window.electronAPI.getCalendarStatus().then((status) => {
 window.electronAPI.onCalendarStatusChange((status) => {
   if (status === "connected") {
     updateUI(true, "Connected to Google Calendar");
+  } else if (status === "disconnected") {
+    updateUI(false, "Disconnected from Google Calendar");
   }
 });
 
 // Handle save button click
 saveCalendarsBtn.addEventListener("click", saveSelectedCalendars);
 
-// Handle button click
+// Handle connect button click
 connectButton.addEventListener("click", async () => {
   connectButton.disabled = true;
   connectButton.textContent = "Connecting...";
@@ -232,6 +243,29 @@ connectButton.addEventListener("click", async () => {
       `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
     );
     connectButton.disabled = false;
+  }
+});
+
+// Handle disconnect button click
+disconnectButton.addEventListener("click", async () => {
+  disconnectButton.disabled = true;
+  disconnectButton.textContent = "Disconnecting...";
+  statusText.textContent = "Disconnecting from Google Calendar...";
+
+  try {
+    const result = await window.electronAPI.disconnectGoogleCalendar();
+
+    if (result.success) {
+      updateUI(false, "Disconnected from Google Calendar");
+    } else {
+      statusText.textContent = `Error: ${result.error || "Failed to disconnect"}`;
+      disconnectButton.disabled = false;
+    }
+  } catch (error) {
+    statusText.textContent = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+    disconnectButton.disabled = false;
+  } finally {
+    disconnectButton.textContent = "Disconnect";
   }
 });
 

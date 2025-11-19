@@ -7,6 +7,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 // the ipcRenderer without exposing the entire object
 contextBridge.exposeInMainWorld('electronAPI', {
   connectGoogleCalendar: () => ipcRenderer.invoke('connect-google-calendar'),
+  disconnectGoogleCalendar: () => ipcRenderer.invoke('disconnect-google-calendar'),
   getCalendarStatus: () => ipcRenderer.invoke('get-calendar-status'),
   onCalendarStatusChange: (callback: (status: string) => void) => {
     ipcRenderer.on('calendar-status-change', (_event, status) => callback(status));

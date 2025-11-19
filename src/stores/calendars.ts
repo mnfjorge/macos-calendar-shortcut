@@ -76,3 +76,23 @@ export const loadSelectedCalendars = async (): Promise<string[]> => {
   }
 };
 
+// Delete selected calendars file
+export const deleteSelectedCalendars = async (): Promise<void> => {
+  try {
+    if (!app.isReady()) {
+      throw new Error("App must be ready before deleting selected calendars");
+    }
+
+    const filePath = getSelectedCalendarsPath();
+    await fs.unlink(filePath).catch((error) => {
+      // Ignore error if file doesn't exist
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    });
+    console.log("Selected calendars deleted");
+  } catch (error) {
+    console.error("Error deleting selected calendars:", error);
+    throw error;
+  }
+};

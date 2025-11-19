@@ -1,13 +1,15 @@
-import { BrowserWindow } from "electron";
+import { BrowserWindow, shell } from "electron";
 import { google } from "googleapis";
 import { OAuth2Client } from "google-auth-library";
-import { saveToken, loadToken } from "./token";
+import { saveToken, loadToken, deleteToken } from "../stores/token";
+import { deleteSelectedCalendars } from "../stores/calendars";
+import { CalendarEvent } from "../types";
 
 let oauth2Client: OAuth2Client | null = null;
 let isConnected = false;
 
 // Initialize OAuth2 client
-export const initOAuth2Client = (): OAuth2Client | null => {
+const initOAuth2Client = (): OAuth2Client | null => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const redirectUri =
@@ -70,25 +72,30 @@ export const refreshTokenIfNeeded = async (
   }
 };
 
-// Get the current OAuth2 client instance
-export const getOAuth2Client = (): OAuth2Client | null => {
-  return oauth2Client;
-};
+export async function initGoogleClient(mainWindow: BrowserWindow | null) {
+  if (!oauth2Client) {
+    oauth2Client = initOAuth2Client();
+  }
 
-// Set the OAuth2 client instance
-export const setOAuth2Client = (client: OAuth2Client | null): void => {
-  oauth2Client = client;
-};
-
-// Get connection status
-export const getIsConnected = (): boolean => {
-  return isConnected;
-};
-
-// Set connection status
-export const setIsConnected = (connected: boolean): void => {
-  isConnected = connected;
-};
+  // Try to load saved token
+  try {
+    console.log("[App] Loading saved token...");
+    await loadSavedToken(mainWindow).catch((error) => {
+      console.error("[App] Error in loadSavedToken promise:", error);
+      if (error instanceof Error) {
+        console.error("[App] Error message:", error.message);
+        console.error("[App] Stack trace:", error.stack);
+      }
+    });
+    console.log("[App] Token loaded (or no token to load)");
+  } catch (error) {
+    console.error("[App] Error loading token (sync):", error);
+    if (error instanceof Error) {
+      console.error("[App] Error message:", error.message);
+      console.error("[App] Stack trace:", error.stack);
+    }
+  }
+}
 
 // Connect to Google Calendar (OAuth flow)
 export const connectGoogleCalendar = async (
@@ -362,16 +369,6 @@ export const getCalendarsList = async (): Promise<
   }
 };
 
-// Calendar event type
-export interface CalendarEvent {
-  id: string;
-  summary: string;
-  start: string;
-  end: string;
-  calendarId: string;
-  calendarName: string;
-}
-
 // Get calendar events for selected calendars
 export const getCalendarEvents = async (
   calendarIds: string[],
@@ -421,6 +418,24 @@ export const getCalendarEvents = async (
               const startDate = item.start.dateTime || item.start.date;
               const endDate = item.end?.dateTime || item.end?.date;
               if (startDate) {
+                // Extract meeting URL from various possible locations
+                let meetingUrl: string | undefined;
+
+                // Check for hangoutLink (legacy format) on the event item
+                if (item.hangoutLink) {
+                  meetingUrl = item.hangoutLink;
+                }
+                // Check conferenceData for newer format
+                else if (item.conferenceData?.entryPoints) {
+                  // Try entryPoints for video conference links
+                  const videoEntry = item.conferenceData.entryPoints.find(
+                    (entry) => entry.entryPointType === "video",
+                  );
+                  if (videoEntry?.uri) {
+                    meetingUrl = videoEntry.uri;
+                  }
+                }
+
                 allEvents.push({
                   id: item.id || "",
                   summary: item.summary,
@@ -429,6 +444,7 @@ export const getCalendarEvents = async (
                   calendarId,
                   calendarName:
                     calendarMap.get(calendarId) || "Unknown Calendar",
+                  meetingUrl,
                 });
               }
             }
@@ -452,5 +468,44 @@ export const getCalendarEvents = async (
   } catch (error) {
     console.error("Error fetching calendar events:", error);
     throw error;
+  }
+};
+
+export const openEventInCalendar = async (event: CalendarEvent) => {
+  if (event.meetingUrl) {
+    shell.openExternal(event.meetingUrl);
+  } else {
+    console.error("No meeting URL found for event:", event);
+  }
+};
+
+// Disconnect from Google Calendar (clear all stores)
+export const disconnectGoogleCalendar = async (
+  mainWindow: BrowserWindow | null,
+): Promise<{ success: boolean; error?: string }> => {
+  try {
+    // Clear OAuth2 client
+    oauth2Client = null;
+    isConnected = false;
+
+    // Delete token file
+    await deleteToken();
+
+    // Delete selected calendars file
+    await deleteSelectedCalendars();
+
+    // Notify renderer of status change
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("calendar-status-change", "disconnected");
+    }
+
+    console.log("Disconnected from Google Calendar and cleared all stores");
+    return { success: true };
+  } catch (error) {
+    console.error("Error disconnecting from Google Calendar:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error occurred",
+    };
   }
 };

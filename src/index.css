@@ -125,3 +125,24 @@ body {
   background-color: #ccc;
   cursor: not-allowed;
 }
+
+.disconnect-btn {
+  background-color: #ea4335;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  margin-left: 0.5rem;
+}
+
+.disconnect-btn:hover {
+  background-color: #d33b2c;
+}
+
+.disconnect-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}

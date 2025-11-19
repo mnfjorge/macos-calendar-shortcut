@@ -76,3 +76,23 @@ export const loadToken = async (): Promise<Credentials | null> => {
   }
 };
 
+// Delete token file
+export const deleteToken = async (): Promise<void> => {
+  try {
+    if (!app.isReady()) {
+      throw new Error("App must be ready before deleting token");
+    }
+
+    const tokenPath = getTokenPath();
+    await fs.unlink(tokenPath).catch((error) => {
+      // Ignore error if file doesn't exist
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    });
+    console.log("Token deleted");
+  } catch (error) {
+    console.error("Error deleting token:", error);
+    throw error;
+  }
+};

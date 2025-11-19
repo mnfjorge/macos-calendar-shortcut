@@ -1,0 +1,234 @@
+import { Tray, nativeImage, Menu, app } from "electron";
+import { getUpcomingEvents } from "./calendar";
+import { formatTime, formatEventForMenu, getTrayTitle } from "../utils";
+import { openEventInCalendar } from "./google";
+
+let tray: Tray | null = null;
+let refreshInterval: NodeJS.Timeout | null = null;
+
+const createTray = () => {
+  try {
+    console.log("[Tray] Starting tray creation...");
+
+    // On macOS, use an empty image to allow text display via setTitle()
+    // The tray will show text instead of an icon
+    let icon: Electron.NativeImage;
+
+    if (process.platform === "darwin") {
+      // On macOS, use createEmpty() for text-only tray
+      console.log("[Tray] Creating empty icon for text display...");
+      icon = nativeImage.createEmpty();
+      // Add a minimal representation to ensure tray stays visible
+      icon.addRepresentation({
+        scaleFactor: 1,
+        width: 1,
+        height: 1,
+        buffer: Buffer.from([0, 0, 0, 0]), // Fully transparent 1x1 pixel
+      });
+    } else {
+      // On other platforms, create a minimal icon
+      const size = 16;
+      const canvas = Buffer.alloc(size * size * 4);
+      for (let i = 0; i < size * size * 4; i += 4) {
+        canvas[i] = 0;
+        canvas[i + 1] = 0;
+        canvas[i + 2] = 0;
+        canvas[i + 3] = 0;
+      }
+      icon = nativeImage.createFromBuffer(canvas, {
+        width: size,
+        height: size,
+      });
+    }
+
+    if (!icon) {
+      throw new Error("Failed to create icon");
+    }
+
+    console.log("[Tray] Creating Tray object...");
+    tray = new Tray(icon);
+    console.log("[Tray] Tray object created");
+
+    // Set tooltip first
+    try {
+      tray.setToolTip("My next meeting");
+    } catch (tooltipError) {
+      console.error("[Tray] Error setting tooltip:", tooltipError);
+    }
+
+    // Set up initial menu first (will be empty until connection is ready)
+    console.log("[Tray] Setting up initial menu...");
+    const initialMenu = Menu.buildFromTemplate([
+      { label: "Loading...", enabled: false },
+      { type: "separator" },
+      { label: "Quit", click: () => app.quit() },
+    ]);
+    tray.setContextMenu(initialMenu);
+    console.log("[Tray] Initial menu set");
+
+    // Set initial title to "Loading..." after menu is set (macOS only - shows text in menu bar)
+    // Setting title after menu ensures tray stays visible
+    if (process.platform === "darwin") {
+      // Use a small delay to ensure menu is fully set first
+      if (tray) {
+        try {
+          tray.setTitle("Loading...");
+          console.log("[Tray] Title set to 'Loading...'");
+        } catch (titleError) {
+          console.error("[Tray] Error setting title:", titleError);
+          if (titleError instanceof Error) {
+            console.error("[Tray] Error message:", titleError.message);
+            console.error("[Tray] Error stack:", titleError.stack);
+          }
+          // Continue even if title setting fails
+        }
+      }
+    }
+
+    startTrayRefreshInterval();
+    console.log("[Tray] Tray setup complete");
+  } catch (error) {
+    console.error("[Tray] Error creating tray:", error);
+    if (error instanceof Error) {
+      console.error("[Tray] Error message:", error.message);
+      console.error("[Tray] Stack trace:", error.stack);
+    }
+    // Don't crash the app if tray creation fails
+    // The app can still work without the tray icon
+    tray = null;
+  }
+};
+
+export function initTray() {
+  createTray();
+}
+
+// Update tray menu with events
+export const updateTrayMenu = async () => {
+  if (!tray) {
+    console.log("[Tray] updateTrayMenu called but tray is null");
+    return;
+  }
+
+  try {
+    console.log("[Tray] Updating menu...");
+    const { today } = await getUpcomingEvents();
+    console.log("[Tray] Events fetched:", {
+      today: today.length,
+    });
+    const eventsToShow = today;
+
+    // Get next upcoming event
+    const nextEvent = today.length > 0 ? today[0] : null;
+
+    // Update tray title based on events (macOS only)
+    // Always set a title to keep tray visible
+    if (process.platform === "darwin" && tray) {
+      const title = getTrayTitle(nextEvent);
+      console.log("[Tray] Setting title to:", title);
+      tray.setTitle(title);
+    }
+
+    // Update tooltip
+    if (nextEvent) {
+      tray.setToolTip(`${nextEvent.summary} - ${formatTime(nextEvent.start)}`);
+    } else {
+      tray.setToolTip("No upcoming events");
+    }
+
+    // Build menu
+    const menuItems: Electron.MenuItemConstructorOptions[] = [];
+    if (eventsToShow.length === 0) {
+      menuItems.push({
+        label: `No more events today`,
+        enabled: false,
+      });
+    } else {
+      eventsToShow.forEach((event) => {
+        menuItems.push({
+          label: formatEventForMenu(event),
+          toolTip: `${event.calendarName}: ${event.summary}`,
+          click: () => {
+            openEventInCalendar(event);
+          },
+        });
+      });
+    }
+
+    menuItems.push({ type: "separator" });
+    menuItems.push({
+      label: "Refresh",
+      click: () => {
+        updateTrayMenu();
+      },
+    });
+    menuItems.push({
+      label: "Quit",
+      click: () => {
+        app.quit();
+      },
+    });
+
+    console.log("[Tray] Building menu with", menuItems.length, "items");
+    const contextMenu = Menu.buildFromTemplate(menuItems);
+    tray.setContextMenu(contextMenu);
+    console.log("[Tray] Menu updated successfully");
+  } catch (error) {
+    console.error("[Tray] Error updating tray menu:", error);
+    if (error instanceof Error) {
+      console.error("[Tray] Error message:", error.message);
+      console.error("[Tray] Stack trace:", error.stack);
+    }
+    try {
+      if (tray) {
+        const errorMenu = Menu.buildFromTemplate([
+          { label: "Error loading events", enabled: false },
+          { type: "separator" },
+          { label: "Refresh", click: () => updateTrayMenu() },
+          { label: "Quit", click: () => app.quit() },
+        ]);
+        tray.setContextMenu(errorMenu);
+        if (process.platform === "darwin" && tray) {
+          try {
+            tray.setTitle("Error");
+          } catch (titleError) {
+            console.error("[Tray] Error setting error title:", titleError);
+            if (titleError instanceof Error) {
+              console.error("[Tray] Error message:", titleError.message);
+            }
+          }
+        }
+        if (tray) {
+          try {
+            tray.setToolTip("Error loading calendar events");
+          } catch (tooltipError) {
+            console.error("[Tray] Error setting error tooltip:", tooltipError);
+          }
+        }
+      }
+    } catch (menuError) {
+      console.error("[Tray] Error creating error menu:", menuError);
+    }
+  }
+};
+
+function startTrayRefreshInterval() {
+  stopTrayRefreshInterval();
+
+  refreshInterval = setInterval(
+    () => {
+      if (tray) {
+        updateTrayMenu();
+      }
+    },
+    5 * 60 * 1000, // 5 minutes
+  );
+  updateTrayMenu();
+}
+
+export function stopTrayRefreshInterval() {
+  if (refreshInterval) {
+    clearInterval(refreshInterval);
+    refreshInterval = null;
+  }
+}

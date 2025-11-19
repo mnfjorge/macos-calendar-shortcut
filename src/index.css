@@ -6,3 +6,122 @@ body {
   max-width: 38rem;
   padding: 2rem;
 }
+
+#calendar-status {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background-color: #f9f9f9;
+}
+
+#status-text {
+  margin-bottom: 1rem;
+  color: #666;
+}
+
+.connect-btn {
+  background-color: #4285f4;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.connect-btn:hover {
+  background-color: #357ae8;
+}
+
+.connect-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+.connect-btn.connected {
+  background-color: #34a853;
+}
+
+.connect-btn.connected:hover {
+  background-color: #2d8f47;
+}
+
+#calendar-selection {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background-color: #f9f9f9;
+}
+
+#calendar-selection h2 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: #333;
+  font-size: 1.25rem;
+}
+
+#calendar-selection-status {
+  margin-bottom: 1rem;
+  color: #666;
+}
+
+#calendar-checkboxes {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+  padding: 0.5rem;
+  background-color: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.calendar-checkbox-item {
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.calendar-checkbox-item:hover {
+  background-color: #f0f0f0;
+}
+
+.calendar-checkbox-item input[type="checkbox"] {
+  margin-right: 0.75rem;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.calendar-checkbox-item label {
+  cursor: pointer;
+  flex: 1;
+  user-select: none;
+  color: #333;
+}
+
+.save-btn {
+  background-color: #34a853;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.save-btn:hover {
+  background-color: #2d8f47;
+}
+
+.save-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}

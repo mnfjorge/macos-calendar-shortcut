@@ -2,12 +2,25 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>Hello World!</title>
+    <title>macOS Calendar Shortcut</title>
 
   </head>
   <body>
-    <h1>💖 Hello World!</h1>
+    <h1>📅 Calendar Shortcut</h1>
     <p>Welcome to your Electron application.</p>
+    
+    <div id="calendar-status">
+      <p id="status-text">Not connected to Google Calendar</p>
+      <button id="connect-google-btn" class="connect-btn">Connect to Google Calendar</button>
+    </div>
+    
+    <div id="calendar-selection" style="display: none;">
+      <h2>Select Calendars</h2>
+      <p id="calendar-selection-status">Loading calendars...</p>
+      <div id="calendar-checkboxes"></div>
+      <button id="save-calendars-btn" class="save-btn" style="display: none;">Save Selection</button>
+    </div>
+    
     <script type="module" src="/src/renderer.ts"></script>
   </body>
 </html>

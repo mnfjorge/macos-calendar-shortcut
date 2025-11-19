@@ -90,3 +90,7 @@ typings/
 
 # Electron-Forge
 out/
+
+# Google Calendar token (stored in user data directory, not in project)
+# Token is stored at: app.getPath("userData")/google-calendar-token.json
+google-calendar-token.json

@@ -33,6 +33,7 @@ An Electron application for managing calendar shortcuts with Google Calendar int
 ### Environment Variables
 
 1. Copy `.env.example` to `.env`:
+
    ```bash
    cp .env.example .env
    ```
@@ -60,6 +61,20 @@ npm start
 yarn start
 ```
 
+## Building for Production
+
+When building the application with `yarn make`, the Google OAuth credentials are hardcoded into the built application. Make sure to set the environment variables before building:
+
+```bash
+export GOOGLE_CLIENT_ID=your-client-id-here.apps.googleusercontent.com
+export GOOGLE_CLIENT_SECRET=your-client-secret-here
+export GOOGLE_REDIRECT_URI=http://localhost:3000/oauth2callback  # optional
+
+yarn make
+```
+
+The credentials will be baked into the built application, so you don't need to distribute a `.env` file with the built app.
+
 ## Usage
 
 1. Start the application
@@ -70,6 +85,7 @@ yarn start
 ## Development
 
 The application uses:
+
 - Electron with TypeScript
 - Vite for building
 - Google APIs client library for Calendar integration

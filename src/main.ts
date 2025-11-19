@@ -1,10 +1,7 @@
-// Load environment variables
-dotenv.config();
-
+import "dotenv/config";
 import { app, BrowserWindow, ipcMain, clipboard } from "electron";
 import path from "node:path";
 import started from "electron-squirrel-startup";
-import dotenv from "dotenv";
 import {
   connectGoogleCalendar,
   disconnectGoogleCalendar,
@@ -41,11 +38,12 @@ process.on("unhandledRejection", (reason, promise) => {
 
 let mainWindow: BrowserWindow | null = null;
 
-const createWindow = () => {
+const createWindow = (show = true) => {
   // Create the browser window.
   mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
+    show: true, // show,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
     },
@@ -62,6 +60,19 @@ const createWindow = () => {
 
   // Open the DevTools.
   // mainWindow.webContents.openDevTools();
+};
+
+// Function to show the main window (used by tray menu)
+export const showMainWindow = () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+    mainWindow.show();
+    mainWindow.focus();
+  } else {
+    createWindow(true);
+  }
 };
 
 // Register all IPC handlers
@@ -145,7 +156,8 @@ const registerIpcHandlers = () => {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error occurred",
+        error:
+          error instanceof Error ? error.message : "Unknown error occurred",
       };
     }
   });
@@ -197,7 +209,8 @@ const registerIpcHandlers = () => {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error occurred",
+        error:
+          error instanceof Error ? error.message : "Unknown error occurred",
       };
     }
   });
@@ -212,17 +225,25 @@ app.whenReady().then(async () => {
 
   await initGoogleClient(mainWindow);
 
-  createWindow();
+  // Check if Google Calendar is already connected and token is valid
+  const status = await getCalendarStatus();
+  const shouldShowWindow = !status.connected;
+
+  // Create window (hidden if already connected)
+  createWindow(shouldShowWindow);
 
   app.on("activate", () => {
     // On OS X it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+      createWindow(true);
+    } else {
+      // If window exists but is hidden, show it
+      showMainWindow();
     }
   });
 
-  initTray();
+  initTray(showMainWindow);
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common

@@ -78,7 +78,7 @@ export const sanitizeTitle = (text: string): string => {
 
 export function getTrayTitle(nextEvent: CalendarEvent | null): string {
   let title = "Calendar"; // Default title to keep tray visible
-  const maxLength = 10;
+  const maxLength = 5;
   if (nextEvent) {
     const timeUntil = formatTimeUntil(nextEvent.start);
     // Truncate event name if too long (menu bar has limited space)

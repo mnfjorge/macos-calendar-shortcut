@@ -5,6 +5,7 @@ import { openEventInCalendar } from "./google";
 
 let tray: Tray | null = null;
 let refreshInterval: NodeJS.Timeout | null = null;
+let showWindowCallback: (() => void) | null = null;
 
 const createTray = () => {
   try {
@@ -58,11 +59,24 @@ const createTray = () => {
 
     // Set up initial menu first (will be empty until connection is ready)
     console.log("[Tray] Setting up initial menu...");
-    const initialMenu = Menu.buildFromTemplate([
+    const initialMenuItems: Electron.MenuItemConstructorOptions[] = [
       { label: "Loading...", enabled: false },
       { type: "separator" },
-      { label: "Quit", click: () => app.quit() },
-    ]);
+    ];
+
+    if (showWindowCallback) {
+      initialMenuItems.push({
+        label: "Settings",
+        click: () => {
+          showWindowCallback?.();
+        },
+      });
+      initialMenuItems.push({ type: "separator" });
+    }
+
+    initialMenuItems.push({ label: "Quit", click: () => app.quit() });
+
+    const initialMenu = Menu.buildFromTemplate(initialMenuItems);
     tray.setContextMenu(initialMenu);
     console.log("[Tray] Initial menu set");
 
@@ -99,7 +113,8 @@ const createTray = () => {
   }
 };
 
-export function initTray() {
+export function initTray(showWindow: () => void) {
+  showWindowCallback = showWindow;
   createTray();
 }
 
@@ -156,6 +171,17 @@ export const updateTrayMenu = async () => {
     }
 
     menuItems.push({ type: "separator" });
+
+    // Add Settings menu item if showWindow callback is available
+    if (showWindowCallback) {
+      menuItems.push({
+        label: "Settings",
+        click: () => {
+          showWindowCallback?.();
+        },
+      });
+    }
+
     menuItems.push({
       label: "Refresh",
       click: () => {
@@ -181,12 +207,26 @@ export const updateTrayMenu = async () => {
     }
     try {
       if (tray) {
-        const errorMenu = Menu.buildFromTemplate([
+        const errorMenuItems: Electron.MenuItemConstructorOptions[] = [
           { label: "Error loading events", enabled: false },
           { type: "separator" },
+        ];
+
+        if (showWindowCallback) {
+          errorMenuItems.push({
+            label: "Settings",
+            click: () => {
+              showWindowCallback?.();
+            },
+          });
+        }
+
+        errorMenuItems.push(
           { label: "Refresh", click: () => updateTrayMenu() },
           { label: "Quit", click: () => app.quit() },
-        ]);
+        );
+
+        const errorMenu = Menu.buildFromTemplate(errorMenuItems);
         tray.setContextMenu(errorMenu);
         if (process.platform === "darwin" && tray) {
           try {

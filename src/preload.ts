@@ -15,4 +15,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getCalendarsList: () => ipcRenderer.invoke('get-calendars-list'),
   saveSelectedCalendars: (calendarIds: string[]) => ipcRenderer.invoke('save-selected-calendars', calendarIds),
   loadSelectedCalendars: () => ipcRenderer.invoke('load-selected-calendars'),
+  copyToken: () => ipcRenderer.invoke('copy-token'),
+  saveTokenFromClipboard: () => ipcRenderer.invoke('save-token-from-clipboard'),
 });

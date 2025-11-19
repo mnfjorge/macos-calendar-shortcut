@@ -56,6 +56,14 @@ declare global {
         success: boolean;
         error?: string;
       }>;
+      copyToken: () => Promise<{
+        success: boolean;
+        error?: string;
+      }>;
+      saveTokenFromClipboard: () => Promise<{
+        success: boolean;
+        error?: string;
+      }>;
     };
   }
 }
@@ -75,6 +83,12 @@ const calendarCheckboxes = document.getElementById("calendar-checkboxes");
 const saveCalendarsBtn = document.getElementById(
   "save-calendars-btn",
 ) as HTMLButtonElement;
+const copyTokenBtn = document.getElementById(
+  "copy-token-btn",
+) as HTMLButtonElement;
+const pasteTokenBtn = document.getElementById(
+  "paste-token-btn",
+) as HTMLButtonElement;
 
 if (
   !statusText ||
@@ -83,7 +97,9 @@ if (
   !calendarSelection ||
   !calendarSelectionStatus ||
   !calendarCheckboxes ||
-  !saveCalendarsBtn
+  !saveCalendarsBtn ||
+  !copyTokenBtn ||
+  !pasteTokenBtn
 ) {
   throw new Error("Required DOM elements not found");
 }
@@ -266,6 +282,74 @@ disconnectButton.addEventListener("click", async () => {
     disconnectButton.disabled = false;
   } finally {
     disconnectButton.textContent = "Disconnect";
+  }
+});
+
+// Handle copy token button click
+copyTokenBtn.addEventListener("click", async () => {
+  copyTokenBtn.disabled = true;
+  copyTokenBtn.textContent = "Copying...";
+
+  try {
+    const result = await window.electronAPI.copyToken();
+
+    if (result.success) {
+      copyTokenBtn.textContent = "Copied!";
+      setTimeout(() => {
+        copyTokenBtn.textContent = "Copy Token";
+        copyTokenBtn.disabled = false;
+      }, 2000);
+    } else {
+      copyTokenBtn.textContent = `Error: ${result.error || "Failed to copy"}`;
+      setTimeout(() => {
+        copyTokenBtn.textContent = "Copy Token";
+        copyTokenBtn.disabled = false;
+      }, 3000);
+    }
+  } catch (error) {
+    copyTokenBtn.textContent = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+    setTimeout(() => {
+      copyTokenBtn.textContent = "Copy Token";
+      copyTokenBtn.disabled = false;
+    }, 3000);
+  }
+});
+
+// Handle paste token button click
+pasteTokenBtn.addEventListener("click", async () => {
+  pasteTokenBtn.disabled = true;
+  pasteTokenBtn.textContent = "Pasting...";
+  statusText.textContent = "Pasting token from clipboard...";
+
+  try {
+    const result = await window.electronAPI.saveTokenFromClipboard();
+
+    if (result.success) {
+      pasteTokenBtn.textContent = "Pasted!";
+      statusText.textContent = "Token saved successfully. Refreshing connection...";
+      
+      // Refresh the UI to show connected status
+      setTimeout(async () => {
+        const status = await window.electronAPI.getCalendarStatus();
+        updateUI(status.connected, status.message);
+        pasteTokenBtn.textContent = "Paste Token from Clipboard";
+        pasteTokenBtn.disabled = false;
+      }, 1000);
+    } else {
+      pasteTokenBtn.textContent = `Error: ${result.error || "Failed to paste"}`;
+      statusText.textContent = `Error: ${result.error || "Failed to paste token"}`;
+      setTimeout(() => {
+        pasteTokenBtn.textContent = "Paste Token from Clipboard";
+        pasteTokenBtn.disabled = false;
+      }, 3000);
+    }
+  } catch (error) {
+    pasteTokenBtn.textContent = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+    statusText.textContent = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+    setTimeout(() => {
+      pasteTokenBtn.textContent = "Paste Token from Clipboard";
+      pasteTokenBtn.disabled = false;
+    }, 3000);
   }
 });
 

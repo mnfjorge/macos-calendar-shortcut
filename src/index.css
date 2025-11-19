@@ -146,3 +146,30 @@ body {
   background-color: #ccc;
   cursor: not-allowed;
 }
+
+#token-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.token-btn {
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.token-btn:hover {
+  background-color: #5a6268;
+}
+
+.token-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}

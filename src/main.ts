@@ -1,7 +1,7 @@
 // Load environment variables
 dotenv.config();
 
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, clipboard } from "electron";
 import path from "node:path";
 import started from "electron-squirrel-startup";
 import dotenv from "dotenv";
@@ -17,6 +17,8 @@ import {
   saveSelectedCalendars,
 } from "./stores/calendars";
 import { initTray, stopTrayRefreshInterval, updateTrayMenu } from "./lib/tray";
+import { loadToken, saveToken } from "./stores/token";
+import { Credentials } from "google-auth-library";
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -126,6 +128,78 @@ const registerIpcHandlers = () => {
       setTimeout(() => updateTrayMenu(), 500);
     }
     return result;
+  });
+
+  ipcMain.handle("copy-token", async () => {
+    try {
+      const token = await loadToken();
+      if (!token) {
+        return {
+          success: false,
+          error: "No token found",
+        };
+      }
+      const tokenJson = JSON.stringify(token, null, 2);
+      clipboard.writeText(tokenJson);
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error occurred",
+      };
+    }
+  });
+
+  ipcMain.handle("save-token-from-clipboard", async () => {
+    try {
+      const clipboardText = clipboard.readText();
+      if (!clipboardText) {
+        return {
+          success: false,
+          error: "Clipboard is empty",
+        };
+      }
+
+      // Try to parse the clipboard text as JSON
+      let token: Credentials;
+      try {
+        token = JSON.parse(clipboardText) as Credentials;
+      } catch (parseError) {
+        return {
+          success: false,
+          error: "Invalid JSON format in clipboard",
+        };
+      }
+
+      // Validate that it looks like a token
+      if (!token.access_token && !token.refresh_token) {
+        return {
+          success: false,
+          error: "Invalid token format: missing access_token or refresh_token",
+        };
+      }
+
+      // Save the token
+      await saveToken(token);
+
+      // Reinitialize the Google client with the new token
+      await initGoogleClient(mainWindow);
+
+      // Refresh tray menu
+      setTimeout(() => updateTrayMenu(), 500);
+
+      // Notify renderer of status change
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("calendar-status-change", "connected");
+      }
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error occurred",
+      };
+    }
   });
 };
 
